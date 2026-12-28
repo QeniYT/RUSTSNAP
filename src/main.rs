@@ -655,7 +655,11 @@ impl RustSnapApp {
                 {
                     open_external_url("https://ko-fi.com/qeniyt");
                 }
-                let _ = header_icon_button(ui, HeaderIcon::Github, "GITHUB · СКОРО", false);
+                if header_icon_button(ui, HeaderIcon::Github, "GITHUB · РЕПОЗИТОРИЙ", false)
+                    .clicked()
+                {
+                    open_external_url("https://github.com/grtgee/RustSnap");
+                }
                 if header_icon_button(ui, HeaderIcon::Minimize, "СВЕРНУТЬ", false).clicked()
                 {
                     ui.ctx()

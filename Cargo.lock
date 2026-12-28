@@ -1599,7 +1599,7 @@ dependencies = [
 
 [[package]]
 name = "rustsnap"
-version = "1.7.5"
+version = "1.7.6"
 dependencies = [
  "eframe",
  "rust-ini",
