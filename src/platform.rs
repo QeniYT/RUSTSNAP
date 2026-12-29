@@ -5154,7 +5154,11 @@ mod win_features {
             ));
         }
         let result = if enabled {
-            let args = if elevated { " --elevated-startup" } else { "" };
+            let args = if elevated {
+                " --elevated-startup --autostart"
+            } else {
+                " --autostart"
+            };
             let value: Vec<u16> = format!("\"{}\"{}", path.display(), args)
                 .encode_utf16()
                 .chain(Some(0))
@@ -5185,7 +5189,11 @@ mod win_features {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let verb: Vec<u16> = "runas".encode_utf16().chain(Some(0)).collect();
         let file: Vec<u16> = exe.as_os_str().encode_wide().chain(Some(0)).collect();
-        let args: Vec<u16> = "--elevated-child".encode_utf16().chain(Some(0)).collect();
+        let mut args = String::from("--elevated-child");
+        if std::env::args().any(|arg| arg == "--autostart") {
+            args.push_str(" --autostart");
+        }
+        let args: Vec<u16> = args.encode_utf16().chain(Some(0)).collect();
         let result = unsafe {
             ShellExecuteW(
                 null_mut(),

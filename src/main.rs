@@ -6579,6 +6579,7 @@ fn open_external_url(url: &str) {
 
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
+    let launched_from_autostart = args.iter().any(|arg| arg == "--autostart");
     let elevated_child = args.iter().any(|arg| arg == "--elevated-child");
     let startup_settings = Settings::load(&Settings::path());
     let configured_elevation = startup_settings.run_as_admin;
@@ -6598,6 +6599,7 @@ fn main() -> eframe::Result<()> {
         .expect("embedded RUSTSNAP icon must be valid PNG");
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
+            .with_visible(!launched_from_autostart)
             .with_title(APP_DISPLAY_TITLE)
             .with_icon(Arc::new(icon))
             .with_inner_size([1360.0, 850.0])
