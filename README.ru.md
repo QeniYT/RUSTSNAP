@@ -40,6 +40,9 @@ RustSnap собирает перемещение, изменение разме�
 
 В сообщении об ошибке укажи версию RustSnap, версию Windows и шаги для повторения проблемы. Перед прикреплением удали личные данные из конфигов и журналов.
 
+<p align="center"><strong><a href="https://boosty.to/qeniyt/donate">💜 Donate on Boosty</a></strong> · <strong><a href="https://ko-fi.com/qeniyt">☕ Support on Ko-fi</a></strong></p>
+
+
 ## Лицензия и авторство
 
 RustSnap — реализация на Rust с функциями, вдохновлёнными [AltSnap](https://github.com/RamonUnch/AltSnap). В метаданных Cargo сейчас указана лицензия `GPL-3.0-or-later`. Перед публичным выпуском в репозитории нужно разместить текст лицензии и уведомления об исходном проекте.
