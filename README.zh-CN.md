@@ -40,6 +40,9 @@ RustSnap 将窗口移动、调整大小和贴靠功能整合到一个可配置�
 
 报告问题时，请提供 RustSnap 版本、Windows 版本和复现步骤。附加配置文件或日志前，请先删除个人信息。
 
+<p align="center"><strong><a href="https://boosty.to/qeniyt/donate">💜 Donate on Boosty</a></strong> · <strong><a href="https://ko-fi.com/qeniyt">☕ Support on Ko-fi</a></strong></p>
+
+
 ## 许可证与致谢
 
 RustSnap 是使用 Rust 编写、包含受 [AltSnap](https://github.com/RamonUnch/AltSnap) 启发功能的实现。当前 Cargo 元数据声明许可证为 `GPL-3.0-or-later`。公开发布前，仓库应包含完整许可证文本和上游项目声明。
