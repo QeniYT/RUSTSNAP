@@ -1,0 +1,287 @@
+name: Sync release mirrors
+on:
+  release:
+    types: [published, edited]
+  push:
+    branches:
+      - '**'
+    tags:
+      - '**'
+  schedule:
+    - cron: '37 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rustsnap-release-mirrors
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout trusted default branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Sync code, tags and published release files
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CODEBERG_REPO: ${{ vars.CODEBERG_REPO || 'QeniYT/RUSTSNAP' }}
+          CODEBERG_USER: ${{ vars.CODEBERG_USER }}
+          CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
+          CODEBERG_LICENSE_CONFIRMED: ${{ vars.CODEBERG_LICENSE_CONFIRMED }}
+          GITLAB_REPO: ${{ vars.GITLAB_REPO || 'qeni_yt/RUSTSNAP' }}
+          GITLAB_USER: ${{ vars.GITLAB_USER }}
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          CODEFLOE_REPO: ${{ vars.CODEFLOE_REPO || 'QeniYT/RUSTSNAP' }}
+          CODEFLOE_USER: ${{ vars.CODEFLOE_USER }}
+          CODEFLOE_TOKEN: ${{ secrets.CODEFLOE_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          """One-way, non-destructive release and Git synchronization from GitHub."""
+          import hashlib
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+          import tempfile
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+          from pathlib import Path
+          from uuid import uuid4
+          
+          SOURCE = os.environ.get("GITHUB_REPOSITORY", "")
+          GH_TOKEN = os.environ.get("GITHUB_TOKEN", "")
+          HOSTS = {"CODEBERG": "codeberg.org", "GITLAB": "gitlab.com", "CODEFLOE": "codefloe.com"}
+          
+          def q(value):
+              return urllib.parse.quote(str(value), safe="")
+          
+          class SafeRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  old = urllib.parse.urlsplit(req.full_url)
+                  new = urllib.parse.urlsplit(newurl)
+                  if new.scheme != "https":
+                      raise RuntimeError("Refusing non-HTTPS redirect")
+                  redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
+                  if redirected is not None and (old.scheme, old.netloc) != (new.scheme, new.netloc):
+                      for header in list(redirected.headers) + list(redirected.unredirected_hdrs):
+                          if header.lower() in {"authorization", "private-token", "cookie"}:
+                              redirected.remove_header(header)
+                  return redirected
+          
+          OPENER = urllib.request.build_opener(SafeRedirect())
+          
+          def request(url, method="GET", headers=None, data=None, payload=None, allowed=()):
+              hdr = {"User-Agent": "RustSnap-release-mirror", **(headers or {})}
+              if payload is not None:
+                  data = json.dumps(payload).encode()
+                  hdr["Content-Type"] = "application/json"
+              req = urllib.request.Request(url, data=data, headers=hdr, method=method)
+              try:
+                  with OPENER.open(req, timeout=180) as response:
+                      return response.status, response.read()
+              except urllib.error.HTTPError as error:
+                  if error.code in allowed:
+                      return error.code, b""
+                  # Do not log request headers, tokens or possibly sensitive response bodies.
+                  raise RuntimeError(f"{method} {urllib.parse.urlsplit(url).netloc}{urllib.parse.urlsplit(url).path}: HTTP {error.code}") from None
+          
+          def api(url, **kwargs):
+              status, body = request(url, **kwargs)
+              return status, json.loads(body) if body else None
+          
+          def paginated(url, headers, param="per_page"):
+              page = 1
+              seen_pages = set()
+              while True:
+                  sep = "&" if "?" in url else "?"
+                  _, items = api(f"{url}{sep}{param}=50&page={page}", headers=headers)
+                  if not isinstance(items, list):
+                      raise RuntimeError("Expected paginated list")
+                  if not items:
+                      return
+                  fingerprint = hashlib.sha256(json.dumps(items, sort_keys=True).encode()).hexdigest()
+                  if fingerprint in seen_pages:
+                      raise RuntimeError("API returned the same page twice; refusing endless pagination")
+                  seen_pages.add(fingerprint)
+                  yield from items
+                  if len(items) < 50:
+                      return
+                  page += 1
+          
+          def git(*args, env=None, cwd=None):
+              subprocess.run(["git", *args], env=env, cwd=cwd, check=True)
+          
+          def push(repo, host, target, username, token):
+              # Credentials are never in a remote URL, Git configuration, argv, or output.
+              with tempfile.TemporaryDirectory() as work:
+                  script = Path(work) / "askpass"
+                  script.write_text('#!/bin/sh\ncase "$1" in *Username*) printf "%s\\n" "$MIRROR_USERNAME";; *) printf "%s\\n" "$MIRROR_TOKEN";; esac\n')
+                  script.chmod(0o700)
+                  env = dict(os.environ, GIT_ASKPASS=str(script), GIT_TERMINAL_PROMPT="0",
+                             MIRROR_USERNAME=username, MIRROR_TOKEN=token)
+                  dest = f"https://{host}/{target}.git"
+                  # Explicit refspecs: never propagate deletions, force pushes or internal refs.
+                  git("-c", "credential.helper=", "-c", "http.followRedirects=false", "push", dest, "refs/heads/*:refs/heads/*",
+                      "refs/tags/*:refs/tags/*", cwd=repo, env=env)
+          
+          def download(asset):
+              url = asset["browser_download_url"]
+              parsed = urllib.parse.urlsplit(url)
+              if parsed.scheme != "https" or parsed.hostname != "github.com" or not parsed.path.lower().startswith("/"+SOURCE.lower()+"/releases/download/"):
+                  raise RuntimeError("Unexpected GitHub asset download host")
+              _, data = request(url)
+              if len(data) != asset["size"]:
+                  raise RuntimeError(f"Size mismatch for {asset['name']}")
+              digest = asset.get("digest") or ""
+              if digest.startswith("sha256:") and hashlib.sha256(data).hexdigest() != digest[7:]:
+                  raise RuntimeError(f"Digest mismatch for {asset['name']}")
+              return data
+          
+          def multipart(name, data):
+              if any(c in name for c in '"\r\n/\\'):
+                  raise RuntimeError("Unsupported attachment filename")
+              boundary = uuid4().hex
+              begin = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"attachment\"; "
+                       f"filename=\"{name}\"\r\nContent-Type: application/octet-stream\r\n\r\n").encode()
+              return f"multipart/form-data; boundary={boundary}", begin + data + f"\r\n--{boundary}--\r\n".encode()
+          
+          def forgejo(host, target, token, release):
+              base = f"https://{host}/api/v1/repos/" + "/".join(q(p) for p in target.split("/"))
+              headers = {"Authorization": f"token {token}"}
+              tag = release["tag_name"]
+              title = release.get("name") or tag
+              body = release.get("body") or ""
+              data = {"tag_name": tag, "name": title, "body": body, "draft": False,
+                      "prerelease": bool(release["prerelease"])}
+              status, remote = api(f"{base}/releases/tags/{q(tag)}", headers=headers, allowed=(404,))
+              if status == 404:
+                  _, remote = api(f"{base}/releases", method="POST", headers=headers, payload=data)
+              elif any(remote.get(key) != value for key, value in data.items() if key != "tag_name"):
+                  _, remote = api(f"{base}/releases/{remote['id']}", method="PATCH", headers=headers, payload=data)
+              endpoint = f"{base}/releases/{remote['id']}/assets"
+              existing = {a["name"]: a for a in paginated(endpoint, headers, "limit")}
+              for asset in release["assets"]:
+                  if asset["state"] != "uploaded":
+                      continue
+                  name = asset["name"]
+                  old = existing.get(name)
+                  if old:
+                      if old.get("size") == asset["size"]:
+                          # Preserve existing attachments; conflicts are surfaced, never deleted.
+                          old_date = old.get("created_at") or ""
+                          if old_date and asset.get("updated_at", "")[:10] > old_date[:10]:
+                              raise RuntimeError(f"Existing attachment {name} may be older than source; manual conflict resolution required")
+                          continue
+                      raise RuntimeError(f"Existing attachment {name} has a different size; manual conflict resolution required")
+                  ctype, contents = multipart(name, download(asset))
+                  request(f"{endpoint}?name={q(name)}", method="POST",
+                          headers={**headers, "Content-Type": ctype}, data=contents)
+          
+          def gitlab(target, token, release):
+              base = f"https://gitlab.com/api/v4/projects/{q(target)}"
+              headers = {"PRIVATE-TOKEN": token}
+              tag = release["tag_name"]
+              title = release.get("name") or tag
+              data = {"name": title, "description": release.get("body") or ""}
+              if release["prerelease"]:
+                  data["description"] = "**Pre-release**\n\n" + data["description"]
+              endpoint = f"{base}/releases/{q(tag)}"
+              status, remote = api(endpoint, headers=headers, allowed=(404,))
+              if status == 404:
+                  _, remote = api(f"{base}/releases", method="POST", headers=headers,
+                                  payload={**data, "tag_name": tag, "released_at": release["published_at"]})
+              elif any(remote.get(key) != value for key, value in data.items()):
+                  _, remote = api(endpoint, method="PUT", headers=headers, payload=data)
+              links = {a["name"]: a for a in paginated(endpoint + "/assets/links", headers)}
+              for asset in release["assets"]:
+                  if asset["state"] != "uploaded":
+                      continue
+                  name = asset["name"]
+                  # Asset ID is immutable across replacements; prevents duplicate package versions.
+                  version = f"{release['id']}-{asset['id']}"
+                  package_url = f"{base}/packages/generic/rustsnap-release/{version}/{q(name)}"
+                  old = links.get(name)
+                  if old and old.get("url") == package_url:
+                      continue
+                  status, _ = request(package_url, method="GET", headers=headers, allowed=(404,))
+                  if status != 200:
+                      request(package_url, method="PUT", headers={**headers, "Content-Type": "application/octet-stream"},
+                              data=download(asset))
+                  link = {"name": name, "url": package_url, "link_type": "package"}
+                  if re.fullmatch(r"[a-zA-Z0-9_.-]+", name):
+                      link["direct_asset_path"] = "/"+name
+                  if old:
+                      api(endpoint + f"/assets/links/{old['id']}", method="PUT", headers=headers, payload=link)
+                  else:
+                      api(endpoint + "/assets/links", method="POST", headers=headers, payload=link)
+          
+          def main():
+              if not SOURCE or not GH_TOKEN:
+                  raise RuntimeError("GitHub repository/token is not available")
+              gh_headers = {"Authorization": f"Bearer {GH_TOKEN}", "Accept": "application/vnd.github+json"}
+              targets = []
+              failures = []
+              for key, host in HOSTS.items():
+                  target = os.environ.get(key + "_REPO", "").strip()
+                  token = os.environ.get(key + "_TOKEN", "")
+                  if not token:
+                      print(f"{key}: token not configured; skipped")
+                      continue
+                  if not target or not token or not re.fullmatch(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+", target):
+                      failures.append(f"{key}: configure repository path and token")
+                      continue
+                  if any(p in {".", ".."} for p in target.split("/")):
+                      failures.append(f"{key}: invalid path")
+                      continue
+                  if key != "GITLAB" and target.count("/") != 1:
+                      failures.append(f"{key}: expected owner/repository")
+                      continue
+                  if key == "CODEBERG" and os.environ.get("CODEBERG_LICENSE_CONFIRMED") != "true":
+                      print("CODEBERG: mirroring enabled by repository owner; free-license status not confirmed", flush=True)
+                  username = os.environ.get(key + "_USER") or ("oauth2" if key == "GITLAB" else target.split("/")[0])
+                  targets.append((key, host, target, username, token))
+              if not targets:
+                  print("No configured destinations; add variables and secrets to enable.")
+                  for failure in failures:
+                      print(failure, file=sys.stderr)
+                  return bool(failures)
+              releases = [r for r in paginated(f"https://api.github.com/repos/{SOURCE}/releases", gh_headers)
+                          if not r["draft"] and r.get("published_at")]
+              releases.sort(key=lambda r:r["published_at"])
+              with tempfile.TemporaryDirectory() as work:
+                  git("clone", "--mirror", f"https://github.com/{SOURCE}.git", work)
+                  for key, host, target, username, token in targets:
+                      print(f"=== {key}: {target} ===", flush=True)
+                      try:
+                          push(work, host, target, username, token)
+                      except Exception as error:
+                          failures.append(f"{key} Git synchronization: {type(error).__name__}: {error}")
+                          continue
+                      for release in releases:
+                          tag = release["tag_name"]
+                          print(f"{key}: {tag}", flush=True)
+                          try:
+                              # Release API payload may omit assets past the first page.
+                              release["assets"] = list(paginated(release["assets_url"], gh_headers))
+                              if key == "GITLAB":
+                                  gitlab(target, token, release)
+                              else:
+                                  forgejo(host, target, token, release)
+                          except Exception as error:
+                              failures.append(f"{key} {tag}: {type(error).__name__}: {error}")
+              for failure in failures:
+                  print(failure, file=sys.stderr)
+              return bool(failures)
+          
+          if __name__ == "__main__":
+              sys.exit(main())
+          PY
