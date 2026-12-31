@@ -40,6 +40,9 @@ Der geplante Updater prüft die neueste stabile GitHub-Version und zeigt bei ein
 
 Gib bei einer Fehlermeldung die RustSnap-Version, die Windows-Version und die Schritte zur Reproduktion an. Entferne persönliche Daten aus Konfigurationen und Protokollen, bevor du sie anhängst.
 
+<p align="center"><strong><a href="https://boosty.to/qeniyt/donate">💜 Donate on Boosty</a></strong> · <strong><a href="https://ko-fi.com/qeniyt">☕ Support on Ko-fi</a></strong></p>
+
+
 ## Lizenz und Credits
 
 RustSnap ist eine Rust-Implementierung mit Funktionen, die von [AltSnap](https://github.com/RamonUnch/AltSnap) inspiriert sind. Die aktuellen Cargo-Metadaten nennen `GPL-3.0-or-later`. Vor der öffentlichen Veröffentlichung müssen der vollständige Lizenztext und Hinweise auf das Ursprungsprojekt im Repository enthalten sein.
