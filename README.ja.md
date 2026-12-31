@@ -36,6 +36,9 @@ RustSnap は、ウィンドウの移動、サイズ変更、スナップをひ�
 
 予定しているアップデーターは GitHub の最新安定版を確認し、新しいバージョンがあれば **更新** ボタンを表示します。変更内容を表示し、ダウンロードしたファイルを SHA-256 で検証してから設定を保持したまま更新し、RustSnap を再起動します。この機能を有効にするには、GitHub Actions のリリースワークフローと更新用ヘルパーの公開が必要です。
 
+<p align="center"><strong><a href="https://boosty.to/qeniyt/donate">💜 Donate on Boosty</a></strong> · <strong><a href="https://ko-fi.com/qeniyt">☕ Support on Ko-fi</a></strong></p>
+
+
 ## ヘルプとフィードバック
 
 問題を報告するときは、RustSnap と Windows のバージョン、再現手順を記載してください。設定ファイルやログを添付する前に、個人情報を削除してください。
