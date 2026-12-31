@@ -6,6 +6,8 @@
   <a href="README.md">English</a> · <a href="README.ru.md">Русский</a> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">中文</a> · <a href="README.pt.md">Português</a> · <a href="README.de.md">Deutsch</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
 </p>
 
+<p align="center"><strong><a href="https://boosty.to/qeniyt/donate">💜 Donate on Boosty</a></strong> · <strong><a href="https://ko-fi.com/qeniyt">☕ Support on Ko-fi</a></strong></p>
+
 <h1 align="center">RustSnap</h1>
 <p align="center"><strong>Move, resize, and arrange Windows with your mouse and keyboard.</strong></p>
 <p align="center">A configurable window-control utility written in Rust.</p>
