@@ -40,6 +40,10 @@ El actualizador previsto comprobará la última versión estable de GitHub y mos
 
 Al informar de un problema, incluye la versión de RustSnap, la versión de Windows y los pasos para reproducirlo. Elimina los datos personales de los archivos de configuración y registros antes de adjuntarlos.
 
+
+<p align="center"><strong><a href="https://boosty.to/qeniyt/donate">💜 Donate on Boosty</a></strong> · <strong><a href="https://ko-fi.com/qeniyt">☕ Support on Ko-fi</a></strong></p>
+
+
 ## Licencia y créditos
 
 RustSnap es una implementación en Rust con funciones inspiradas en [AltSnap](https://github.com/RamonUnch/AltSnap). Los metadatos actuales de Cargo declaran `GPL-3.0-or-later`. Antes de publicar el repositorio, hay que incluir el texto de la licencia y los avisos del proyecto original.
