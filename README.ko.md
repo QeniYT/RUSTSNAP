@@ -40,6 +40,9 @@ RustSnap은 창 이동, 크기 조절, 스냅 기능을 하나의 설정 가능�
 
 문제를 제보할 때 RustSnap 버전, Windows 버전과 재현 단계를 알려주세요. 설정 파일이나 로그를 첨부하기 전에 개인 정보를 삭제하세요.
 
+<p align="center"><strong><a href="https://boosty.to/qeniyt/donate">💜 Donate on Boosty</a></strong> · <strong><a href="https://ko-fi.com/qeniyt">☕ Support on Ko-fi</a></strong></p>
+
+
 ## 라이선스 및 크레딧
 
 RustSnap은 [AltSnap](https://github.com/RamonUnch/AltSnap)에서 영감을 받은 기능을 포함하는 Rust 구현입니다. 현재 Cargo 메타데이터에는 `GPL-3.0-or-later`가 선언되어 있습니다. 공개 전에 저장소에 라이선스 전문과 업스트림 프로젝트 고지를 추가해야 합니다.
